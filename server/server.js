@@ -1,3 +1,6 @@
+import AdmZip from "adm-zip";
+import fs from "fs";
+import path from "path";
 import express from "express";
 import cors from "cors";
 import multer from "multer";
@@ -20,13 +23,36 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 app.post("/upload", upload.single("project"), (req, res) => {
-  res.json({
-    success: true,
-    filename: req.file.filename,
-    message: "Project uploaded successfully",
-  });
-});
+  try {
+    const zipPath = req.file.path;
 
-app.listen(5000, () => {
-  console.log("Server running on port 5000");
+    // Folder name without .zip
+    const folderName = path.parse(req.file.filename).name;
+
+    // Destination folder
+    const extractPath = path.join("extracted", folderName);
+
+    // Create folder if it doesn't exist
+    if (!fs.existsSync(extractPath)) {
+      fs.mkdirSync(extractPath, { recursive: true });
+    }
+
+    // Extract ZIP
+    const zip = new AdmZip(zipPath);
+    zip.extractAllTo(extractPath, true);
+
+    res.json({
+      success: true,
+      message: "ZIP uploaded and extracted successfully",
+      extractedTo: extractPath,
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Extraction failed",
+    });
+  }
 });
